@@ -183,11 +183,19 @@ def tampilkan_perbandingan_saham_tunggal(df_tunggal, port_er, port_sd, port_beta
         f"* **Perbandingan Imbal Hasil:** {kesimpulan_return}"
     )
 
+# --- BACA PARAMETER URL (?fitur=1 / ?fitur=2 / ?fitur=3) ---
+params = st.query_params
+fitur_url = params.get("fitur", None)
+
+index_menu_default = 1 if fitur_url in ["1", "2", "3"] else 0
+index_fitur_default = {"1": 0, "2": 1, "3": 2}.get(fitur_url, 0)
+
 # --- 2. SIDEBAR: NAVIGASI MENU ---
 st.sidebar.header("🧭 Navigasi Menu")
 menu_pilihan = st.sidebar.radio(
     "Pilih Halaman:",
-    options=["🏠 Beranda (Home)", "📊 Analisis Lengkap (6 Sheet)"]
+    options=["🏠 Beranda (Home)", "📊 Analisis Lengkap (6 Sheet)"],
+    index=index_menu_default
 )
 
 # --- KUSTOMISASI CSS KELIMA WARNA PASTEL ---
@@ -279,14 +287,23 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             "1️⃣ Otomatis (Yahoo Finance)",
             "2️⃣ Upload File Data Mentah (Excel/CSV)",
             "3️⃣ Input Saham, Bobot & Parameter Kinerja (Saran DSS)"
-        ]
+        ],
+        index=index_fitur_default
     )
+
+    # Sinkronisasi parameter URL (?fitur=1 / 2 / 3) saat fitur dipilih
+    map_kode_url = {
+        "1️⃣ Otomatis (Yahoo Finance)": "1",
+        "2️⃣ Upload File Data Mentah (Excel/CSV)": "2",
+        "3️⃣ Input Saham, Bobot & Parameter Kinerja (Saran DSS)": "3"
+    }
+    st.query_params["fitur"] = map_kode_url[mode_sumber_utama]
 
     # =====================================================================
     # FITUR 3: INPUT SAHAM, BOBOT & PARAMETER KINERJA + PERBANDINGAN TUNGGAL
     # =====================================================================
     if mode_sumber_utama == "3️⃣ Input Saham, Bobot & Parameter Kinerja (Saran DSS)":
-        st.info("🎯 **Fitur 3 Aktif:** Tentukan saham, bobot, dan parameter kinerja portofolio beserta data saham tunggal (bisa diunggah dari Excel atau diisi manual) untuk melihat saran DSS dan perbandingan saham tunggal.")
+        st.info("🎯 **Fitur 3 Aktif (`?fitur=3`):** Tentukan saham, bobot, dan parameter kinerja portofolio beserta data saham tunggal (bisa diunggah dari Excel atau diisi manual) untuk melihat saran DSS dan perbandingan saham tunggal.")
         
         st.sidebar.subheader("📂 Opsional: Ambil Angka dari Excel")
         st.sidebar.download_button(
@@ -551,6 +568,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     # FITUR 2: UPLOAD FILE DATA MENTAH (EXCEL/CSV)
     # =====================================================================
     elif mode_sumber_utama == "2️⃣ Upload File Data Mentah (Excel/CSV)":
+        st.info("📂 **Fitur 2 Aktif (`?fitur=2`):** Unggah berkas data harga historis (`.xlsx` / `.csv`) untuk diolah ke dalam 6 Sheet beserta rekomendasi DSS dan perbandingan saham tunggal.")
         uploaded_file = st.sidebar.file_uploader("Unggah file data harga Close (.xlsx / .csv):", type=["xlsx", "csv"], key="uploader_fitur_2")
         if uploaded_file is not None:
             try:
@@ -617,6 +635,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     # FITUR 1: OTOMATIS (YAHOO FINANCE)
     # =====================================================================
     else:
+        st.info("🌐 **Fitur 1 Aktif (`?fitur=1`):** Ambil data harga saham konstituen JII secara otomatis dari Yahoo Finance lengkap dengan analisis 6 Sheet, rekomendasi DSS, dan perbandingan saham tunggal.")
         saham_terpilih = st.sidebar.multiselect(
             "1. Pilih Saham Konstituen JII (Min. 2):",
             options=list(DAFTAR_SAHAM_JII.keys()),
@@ -837,7 +856,7 @@ if menu_pilihan == "🏠 Beranda (Home)":
     st.markdown("### Analisis Portofolio Berbasis Konstituen Jakarta Islamic Index (JII)")
     
     st.info(
-        "💡 **Tentang Aplikasi:** Aplikasi web ini dirancang dengan **3 Fitur Utama** dan **Perbandingan Saham Tunggal**: "
+        "💡 **Tentang Aplikasi:** Aplikasi web ini dirancang dengan **3 Fitur Utama** (masing-masing memiliki tautan/parameter URL `?fitur=1`, `?fitur=2`, `?fitur=3`) serta **Perbandingan Saham Tunggal**: "
         "(1) Otomatis Yahoo Finance, (2) Upload File Data Mentah Excel/CSV, dan "
         "(3) Input Saham, Bobot & Parameter Kinerja untuk langsung menghasilkan saran dan perbandingan terhadap saham tunggal."
     )
