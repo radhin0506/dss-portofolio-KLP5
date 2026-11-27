@@ -68,13 +68,13 @@ def cari_bobot_optimal(mean_ret, cov_mat, beta_arr, rf, rm, target="sharpe", n_s
     idx_terbaik = np.argmax(skor)
     return w_acak[idx_terbaik] * 100.0
 
-# --- FUNGSI PEMBUAT TEMPLATE EXCEL FITUR 3 ---
+# --- FUNGSI PEMBUAT TEMPLATE EXCEL FITUR 3 (KOSONG TANPA ANGKA) ---
 def buat_template_excel_f3():
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
         df_bobot = pd.DataFrame({
-            "Kode Saham": ["BRIS", "CTRA", "TLKM"],
-            "Bobot (%)": [35.00, 35.00, 30.00]
+            "Kode Saham": ["", "", ""],
+            "Bobot (%)": ["", "", ""]
         })
         df_bobot.to_excel(writer, sheet_name="Komposisi_Saham", index=False)
 
@@ -90,25 +90,15 @@ def buat_template_excel_f3():
                 "Treynor Ratio",
                 "Jensen Alpha"
             ],
-            "Nilai": [
-                -0.0105,
-                0.000904,
-                0.03007,
-                0.4493,
-                0.00094,
-                -0.01865,
-                -0.3803,
-                -0.0254,
-                -0.0026
-            ]
+            "Nilai": ["", "", "", "", "", "", "", "", ""]
         })
         df_metrik.to_excel(writer, sheet_name="Parameter_Kinerja", index=False)
 
         df_tunggal = pd.DataFrame({
-            "Emiten": ["BRIS", "CTRA", "TLKM"],
-            "Expected Return": [-0.0054, -0.0149, -0.0113],
-            "Standar Deviasi": [0.0556, 0.0502, 0.0488],
-            "Beta": [1.05, 0.98, 0.85]
+            "Emiten": ["", "", ""],
+            "Expected Return": ["", "", ""],
+            "Standar Deviasi": ["", "", ""],
+            "Beta": ["", "", ""]
         })
         df_tunggal.to_excel(writer, sheet_name="Saham_Tunggal", index=False)
     return output.getvalue()
@@ -300,14 +290,14 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     st.query_params["fitur"] = map_kode_url[mode_sumber_utama]
 
     # =====================================================================
-    # FITUR 3: INPUT SAHAM, BOBOT & PARAMETER KINERJA + PERBANDINGAN TUNGGAL
+    # FITUR 3: INPUT SAHAM, BOBOT & PARAMETER KINERJA (AWAL KOSONG)
     # =====================================================================
     if mode_sumber_utama == "3️⃣ Input Saham, Bobot & Parameter Kinerja (Saran DSS)":
-        st.info("🎯 **Fitur 3 Aktif (`?fitur=3`):** Tentukan saham, bobot, dan parameter kinerja portofolio beserta data saham tunggal (bisa diunggah dari Excel atau diisi manual) untuk melihat saran DSS dan perbandingan saham tunggal.")
+        st.info("🎯 **Fitur 3 Aktif (`?fitur=3`):** Silakan pilih saham, isi bobot, dan masukkan angka parameter kinerja (atau unggah file Excel Anda) untuk melihat saran DSS dan perbandingan saham tunggal.")
         
         st.sidebar.subheader("📂 Opsional: Ambil Angka dari Excel")
         st.sidebar.download_button(
-            label="📥 Unduh Contoh Format Excel (.xlsx)",
+            label="📥 Unduh Template Kosong Excel (.xlsx)",
             data=buat_template_excel_f3(),
             file_name="Template_Parameter_Kinerja_DSS.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -318,24 +308,21 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             key="uploader_excel_f3"
         )
 
-        def_saham_f3 = ["BRIS.JK", "CTRA.JK", "TLKM.JK"]
-        def_bobot_map = {"BRIS": 35.00, "CTRA": 35.00, "TLKM": 30.00}
+        # Semua nilai awal dikosongkan
+        def_saham_f3 = []
+        def_bobot_map = {}
         def_metrik = {
-            "er": "-0.0105",
-            "var": "0.000904",
-            "sd": "0.03007",
-            "beta": "0.4493",
-            "rf": "0.00094",
-            "rm": "-0.01865",
-            "sharpe": "-0.3803",
-            "treynor": "-0.0254",
-            "alpha": "-0.0026"
+            "er": "",
+            "var": "",
+            "sd": "",
+            "beta": "",
+            "rf": "",
+            "rm": "",
+            "sharpe": "",
+            "treynor": "",
+            "alpha": ""
         }
-        def_tunggal_map = {
-            "BRIS": {"er": -0.0054, "sd": 0.0556, "beta": 1.05},
-            "CTRA": {"er": -0.0149, "sd": 0.0502, "beta": 0.98},
-            "TLKM": {"er": -0.0113, "sd": 0.0488, "beta": 0.85}
-        }
+        def_tunggal_map = {}
 
         if file_excel_f3 is not None:
             try:
@@ -374,7 +361,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
                                     try:
                                         er_t = float(str(r.iloc[1]).replace("%", "").replace(",", ".").strip())
                                         sd_t = float(str(r.iloc[2]).replace("%", "").replace(",", ".").strip())
-                                        b_t = float(str(r.iloc[3]).replace(",", ".").strip()) if df_sh.shape[1] >= 4 else 1.0
+                                        b_t = float(str(r.iloc[3]).replace(",", ".").strip()) if df_sh.shape[1] >= 4 else 0.0
                                         def_tunggal_map[kd] = {"er": er_t, "sd": sd_t, "beta": b_t}
                                     except:
                                         pass
@@ -425,18 +412,15 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
         )
 
         if len(saham_input_f3) < 2:
-            st.warning("⚠️ Silakan pilih minimal **2 saham** di menu *sidebar* sebelah kiri untuk melanjutkan.")
+            st.warning("⚠️ Silakan pilih minimal **2 saham** di menu *sidebar* sebelah kiri (atau unggah file Excel Anda) untuk memulai.")
             st.stop()
 
         st.sidebar.subheader("⚖️ 2. Tentukan Bobot Saham (%)")
-        jml_f3 = len(saham_input_f3)
-        bobot_default_f3 = round(100.0 / jml_f3, 4)
-        
         list_bobot_f3 = []
         saham_bersih_f3 = [s.replace(".JK", "") for s in saham_input_f3]
         
         for saham in saham_bersih_f3:
-            nilai_awal_bobot = float(def_bobot_map.get(saham, bobot_default_f3))
+            nilai_awal_bobot = float(def_bobot_map.get(saham, 0.0))
             b_val = st.sidebar.number_input(
                 f"Bobot {saham} (%)", 
                 min_value=0.0, 
@@ -453,35 +437,39 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             st.sidebar.warning(f"⚠️ Total bobot saat ini: **{total_b_f3:.4f}%**. Disarankan pas 100.00%.")
 
         st.sidebar.subheader("📥 3. Parameter Kinerja Portofolio")
-        in_er = st.sidebar.text_input("Expected Return Portofolio (Desimal):", value=def_metrik["er"], key="f3_er")
-        in_var = st.sidebar.text_input("Variance Portofolio:", value=def_metrik["var"], key="f3_var")
-        in_sd = st.sidebar.text_input("Standar Deviasi / Risiko (SD):", value=def_metrik["sd"], key="f3_sd")
-        in_beta = st.sidebar.text_input("Beta Portofolio:", value=def_metrik["beta"], key="f3_beta")
+        in_er = st.sidebar.text_input("Expected Return Portofolio (Desimal):", value=def_metrik["er"], placeholder="Contoh: 0.0125", key="f3_er")
+        in_var = st.sidebar.text_input("Variance Portofolio:", value=def_metrik["var"], placeholder="Contoh: 0.000904", key="f3_var")
+        in_sd = st.sidebar.text_input("Standar Deviasi / Risiko (SD):", value=def_metrik["sd"], placeholder="Contoh: 0.0301", key="f3_sd")
+        in_beta = st.sidebar.text_input("Beta Portofolio:", value=def_metrik["beta"], placeholder="Contoh: 0.8500", key="f3_beta")
         
-        in_rf = st.sidebar.text_input("Bunga Bebas Risiko (Rf):", value=def_metrik["rf"], key="f3_rf")
-        in_rm = st.sidebar.text_input("Expected Return Pasar (Rm):", value=def_metrik["rm"], key="f3_rm")
+        in_rf = st.sidebar.text_input("Bunga Bebas Risiko (Rf):", value=def_metrik["rf"], placeholder="Contoh: 0.0010", key="f3_rf")
+        in_rm = st.sidebar.text_input("Expected Return Pasar (Rm):", value=def_metrik["rm"], placeholder="Contoh: 0.0020", key="f3_rm")
         
-        in_sharpe = st.sidebar.text_input("Sharpe Ratio:", value=def_metrik["sharpe"], key="f3_sharpe")
-        in_treynor = st.sidebar.text_input("Treynor Ratio:", value=def_metrik["treynor"], key="f3_treynor")
-        in_alpha = st.sidebar.text_input("Jensen's Alpha:", value=def_metrik["alpha"], key="f3_alpha")
+        in_sharpe = st.sidebar.text_input("Sharpe Ratio:", value=def_metrik["sharpe"], placeholder="Contoh: 0.3500", key="f3_sharpe")
+        in_treynor = st.sidebar.text_input("Treynor Ratio:", value=def_metrik["treynor"], placeholder="Contoh: 0.0150", key="f3_treynor")
+        in_alpha = st.sidebar.text_input("Jensen's Alpha:", value=def_metrik["alpha"], placeholder="Contoh: 0.0025", key="f3_alpha")
 
-        try:
-            val_er = float(in_er.replace(",", "."))
-            val_var = float(in_var.replace(",", "."))
-            val_sd = float(in_sd.replace(",", "."))
-            val_beta = float(in_beta.replace(",", "."))
-            val_rf = float(in_rf.replace(",", "."))
-            val_rm = float(in_rm.replace(",", "."))
-            val_sharpe = float(in_sharpe.replace(",", "."))
-            val_treynor = float(in_treynor.replace(",", "."))
-            val_alpha = float(in_alpha.replace(",", "."))
-        except:
-            val_er, val_var, val_sd, val_beta, val_rf, val_rm, val_sharpe, val_treynor, val_alpha = 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0
+        def parse_angka(teks):
+            try:
+                t = teks.replace(",", ".").strip()
+                return float(t) if t != "" else 0.0
+            except:
+                return 0.0
+
+        val_er = parse_angka(in_er)
+        val_var = parse_angka(in_var)
+        val_sd = parse_angka(in_sd)
+        val_beta = parse_angka(in_beta)
+        val_rf = parse_angka(in_rf)
+        val_rm = parse_angka(in_rm)
+        val_sharpe = parse_angka(in_sharpe)
+        val_treynor = parse_angka(in_treynor)
+        val_alpha = parse_angka(in_alpha)
 
         st.sidebar.subheader("📌 4. Parameter Saham Tunggal (Perbandingan)")
         data_tunggal_rows = []
         for saham in saham_bersih_f3:
-            d_t = def_tunggal_map.get(saham, {"er": 0.0, "sd": 0.03, "beta": 1.0})
+            d_t = def_tunggal_map.get(saham, {"er": 0.0, "sd": 0.0, "beta": 0.0})
             with st.sidebar.expander(f"Saham Tunggal: {saham}"):
                 er_s = st.number_input(f"ER {saham} (Desimal)", value=float(d_t["er"]), step=0.0001, format="%.4f", key=f"f3_t_er_{saham}")
                 sd_s = st.number_input(f"SD {saham} (Desimal)", value=float(d_t["sd"]), step=0.0001, format="%.4f", key=f"f3_t_sd_{saham}")
@@ -1034,7 +1022,7 @@ else:
 
     st.markdown(
         f"**Ringkasan Dasar Pengambilan Keputusan:**\n"
-        f"* **Alokasi Aset Utama:** Saham **{saham_dominan}** menjadi penopang utama dengan proporsi bobot sebesar **{bobot_dominan:.2f}%**.\n"
+        f"* **Alokasi Aset Utama:** Saham **{saham_dominan}** menjadi penopang utama dengan proporsi bobot terbesar yaitu **{bobot_dominan:.2f}%**.\n"
         f"* **Perbandingan Bebas Risiko ($R_f$):** Expected Return portofolio (**{port_return_periode:.2%}** / desimal: **{port_return_periode:.4f}**) {'lebih tinggi' if port_return_periode > risk_free_rate else 'lebih rendah'} dibandingkan bunga bebas risiko (**{risk_free_rate:.4f}**).\n"
         f"* **Evaluasi Kinerja Pasar (CAPM):** {status_alpha}\n"
         f"* **Karakteristik Risiko Sistematis:** {profil_beta}"
