@@ -69,7 +69,7 @@ def cari_bobot_optimal(mean_ret, cov_mat, beta_arr, rf, rm, target="sharpe", n_s
     idx_terbaik = np.argmax(skor)
     return w_acak[idx_terbaik] * 100.0
 
-# --- FUNGSI PEMBUAT TEMPLATE EXCEL FITUR 3 (RAPI, TERFORMAT & KOSONG) ---
+# --- FUNGSI PEMBUAT TEMPLATE EXCEL FITUR 3 (RAPI, TERFORMAT 4 DESIMAL & KOSONG) ---
 def buat_template_excel_f3():
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
@@ -96,7 +96,7 @@ def buat_template_excel_f3():
             "Nilai": [None] * 9,
             "Keterangan / Satuan": [
                 "Desimal (contoh: 0.0125 untuk 1.25%)",
-                "Desimal (contoh: 0.000904)",
+                "Desimal (contoh: 0.0009)",
                 "Desimal (contoh: 0.0301 untuk 3.01%)",
                 "Angka indeks (contoh: 0.8500)",
                 "Desimal per periode (contoh: 0.0010)",
@@ -157,7 +157,7 @@ def buat_template_excel_f3():
                 c.border = border_tabel
             c_kode.alignment = Alignment(horizontal="center", vertical="center")
             c_bobot.alignment = Alignment(horizontal="right", vertical="center")
-            c_bobot.number_format = "0.00"
+            c_bobot.number_format = "0.0000"
 
         # Baris Total otomatis di bawah tabel Komposisi_Saham
         ws1["A10"] = "TOTAL BOBOT (%)"
@@ -166,7 +166,7 @@ def buat_template_excel_f3():
         ws1["B10"].font = Font(name="Calibri", size=11, bold=True)
         ws1["A10"].alignment = Alignment(horizontal="center", vertical="center")
         ws1["B10"].alignment = Alignment(horizontal="right", vertical="center")
-        ws1["B10"].number_format = "0.00"
+        ws1["B10"].number_format = "0.0000"
         ws1["A10"].border = border_tabel
         ws1["B10"].border = border_tabel
         ws1.row_dimensions[10].height = 22
@@ -177,7 +177,7 @@ def buat_template_excel_f3():
         # 2. Rapikan Sheet Parameter_Kinerja
         ws2 = wb["Parameter_Kinerja"]
         ws2["A1"] = "TEMPLATE PARAMETER KINERJA PORTOFOLIO"
-        ws2["A2"] = "Petunjuk: Masukkan nilai hasil perhitungan portofolio Anda pada kolom 'Nilai' (sel berwarna kuning lembut) dalam format desimal."
+        ws2["A2"] = "Petunjuk: Masukkan nilai hasil perhitungan portofolio Anda pada kolom 'Nilai' (sel berwarna kuning lembut) dalam format desimal (4 angka di belakang koma)."
         ws2["A1"].font = font_judul
         ws2["A2"].font = font_subjudul
 
@@ -203,7 +203,7 @@ def buat_template_excel_f3():
             c_nilai.font = font_isi
             c_nilai.fill = fill_input
             c_nilai.alignment = Alignment(horizontal="right", vertical="center")
-            c_nilai.number_format = "0.000000"
+            c_nilai.number_format = "0.0000"
             c_nilai.border = border_tabel
 
             c_ket.font = font_ket
@@ -212,12 +212,12 @@ def buat_template_excel_f3():
 
         ws2.column_dimensions["A"].width = 32
         ws2.column_dimensions["B"].width = 20
-        ws2.column_dimensions["C"].width = 42
+        ws2.column_dimensions["C"].width = 44
 
         # 3. Rapikan Sheet Saham_Tunggal
         ws3 = wb["Saham_Tunggal"]
         ws3["A1"] = "TEMPLATE PARAMETER SAHAM TUNGGAL (PEMBANDING)"
-        ws3["A2"] = "Petunjuk: Isi kode emiten yang sama dengan Sheet 1 beserta nilai Expected Return, Standar Deviasi, dan Beta masing-masing."
+        ws3["A2"] = "Petunjuk: Isi kode emiten yang sama dengan Sheet 1 beserta nilai Expected Return, Standar Deviasi, dan Beta masing-masing (4 angka di belakang koma)."
         ws3["A1"].font = font_judul
         ws3["A2"].font = font_subjudul
 
@@ -240,7 +240,7 @@ def buat_template_excel_f3():
                     cell.alignment = Alignment(horizontal="center", vertical="center")
                 else:
                     cell.alignment = Alignment(horizontal="right", vertical="center")
-                    cell.number_format = "0.000000"
+                    cell.number_format = "0.0000"
 
         ws3.column_dimensions["A"].width = 20
         ws3.column_dimensions["B"].width = 22
@@ -601,7 +601,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
 
         st.sidebar.subheader("📥 3. Parameter Kinerja Portofolio")
         in_er = st.sidebar.text_input("Expected Return Portofolio (Desimal):", placeholder="Contoh: 0.0125", key="f3_er")
-        in_var = st.sidebar.text_input("Variance Portofolio:", placeholder="Contoh: 0.000904", key="f3_var")
+        in_var = st.sidebar.text_input("Variance Portofolio:", placeholder="Contoh: 0.0009", key="f3_var")
         in_sd = st.sidebar.text_input("Standar Deviasi / Risiko (SD):", placeholder="Contoh: 0.0301", key="f3_sd")
         in_beta = st.sidebar.text_input("Beta Portofolio:", placeholder="Contoh: 0.8500", key="f3_beta")
         
@@ -671,14 +671,14 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
 
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Expected Return Portofolio", f"{val_er:.2%}", f"Desimal: {val_er:.4f}")
-        c2.metric("Variance Portofolio", f"{val_var:.6f}")
+        c2.metric("Variance Portofolio", f"{val_var:.4f}")
         c3.metric("Risiko Portofolio (SD)", f"{val_sd:.2%}", f"Desimal: {val_sd:.4f}")
         c4.metric("Beta Portofolio", f"{val_beta:.4f}")
 
         c5, c6, c7 = st.columns(3)
         c5.metric("Sharpe Ratio", f"{val_sharpe:.4f}", help="Return di atas Risk-Free per unit total risiko")
         c6.metric("Treynor Ratio", f"{val_treynor:.4f}", help="Return di atas Risk-Free per unit risiko sistematis (Beta)")
-        c7.metric("Jensen's Alpha", f"{val_alpha:.6f}", help="Kelebihan return di atas model CAPM (Outperformance)")
+        c7.metric("Jensen's Alpha", f"{val_alpha:.4f}", help="Kelebihan return di atas model CAPM (Outperformance)")
 
         st.markdown("---")
         st.subheader("🎯 Rekomendasi & Kesimpulan Keputusan Akhir (DSS)")
@@ -701,9 +701,9 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             profil_beta = f"Netral / Sejalan Pasar (Beta = {val_beta:.4f} ≈ 1): Pergerakan portofolio sejalan dengan kondisi pasar."
 
         if val_alpha > 0:
-            status_alpha = f"Outperform (+{val_alpha:.6f}): Portofolio berhasil mencetak kelebihan keuntungan di atas ekspektasi model pasar CAPM."
+            status_alpha = f"Outperform (+{val_alpha:.4f}): Portofolio berhasil mencetak kelebihan keuntungan di atas ekspektasi model pasar CAPM."
         else:
-            status_alpha = f"Underperform ({val_alpha:.6f}): Kinerja portofolio masih berada di bawah ekspektasi return pasar."
+            status_alpha = f"Underperform ({val_alpha:.4f}): Kinerja portofolio masih berada di bawah ekspektasi return pasar."
 
         st.success(f"**Keputusan Sistem:** **{status_keputusan}**\n\n{saran_tindakan}")
 
