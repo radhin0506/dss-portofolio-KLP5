@@ -73,14 +73,12 @@ def cari_bobot_optimal(mean_ret, cov_mat, beta_arr, rf, rm, target="sharpe", n_s
 def buat_template_excel_f3():
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
-        # Sheet 1: Komposisi_Saham (Judul di baris 1-2, Header tabel di baris 4)
         df_bobot = pd.DataFrame({
             "Kode Saham": ["", "", "", "", ""],
             "Bobot (%)": [None, None, None, None, None]
         })
         df_bobot.to_excel(writer, sheet_name="Komposisi_Saham", index=False, startrow=3)
 
-        # Sheet 2: Parameter_Kinerja
         df_metrik = pd.DataFrame({
             "Parameter": [
                 "Expected Return Portofolio",
@@ -108,7 +106,6 @@ def buat_template_excel_f3():
         })
         df_metrik.to_excel(writer, sheet_name="Parameter_Kinerja", index=False, startrow=3)
 
-        # Sheet 3: Saham_Tunggal
         df_tunggal = pd.DataFrame({
             "Emiten": ["", "", "", "", ""],
             "Expected Return": [None, None, None, None, None],
@@ -117,7 +114,6 @@ def buat_template_excel_f3():
         })
         df_tunggal.to_excel(writer, sheet_name="Saham_Tunggal", index=False, startrow=3)
 
-        # --- STYLING OPENPYXL AGAR RAPI ---
         wb = writer.book
         font_judul = Font(name="Calibri", size=13, bold=True, color="1B4F72")
         font_subjudul = Font(name="Calibri", size=10, italic=True, color="566573")
@@ -132,7 +128,7 @@ def buat_template_excel_f3():
         thin_side = Side(border_style="thin", color="BDC3C7")
         border_tabel = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
 
-        # 1. Rapikan Sheet Komposisi_Saham
+        # 1. Sheet Komposisi_Saham
         ws1 = wb["Komposisi_Saham"]
         ws1["A1"] = "TEMPLATE KOMPOSISI & BOBOT PORTOFOLIO SAHAM JII"
         ws1["A2"] = "Petunjuk: Isi kode saham (misal: BRIS, CTRA, TLKM) dan bobot alokasi (%) pada sel berwarna kuning lembut. Pastikan total bobot = 100%."
@@ -159,7 +155,6 @@ def buat_template_excel_f3():
             c_bobot.alignment = Alignment(horizontal="right", vertical="center")
             c_bobot.number_format = "0.0000"
 
-        # Baris Total otomatis di bawah tabel Komposisi_Saham
         ws1["A10"] = "TOTAL BOBOT (%)"
         ws1["B10"] = "=SUM(B5:B9)"
         ws1["A10"].font = Font(name="Calibri", size=11, bold=True)
@@ -174,7 +169,7 @@ def buat_template_excel_f3():
         ws1.column_dimensions["A"].width = 24
         ws1.column_dimensions["B"].width = 22
 
-        # 2. Rapikan Sheet Parameter_Kinerja
+        # 2. Sheet Parameter_Kinerja
         ws2 = wb["Parameter_Kinerja"]
         ws2["A1"] = "TEMPLATE PARAMETER KINERJA PORTOFOLIO"
         ws2["A2"] = "Petunjuk: Masukkan nilai hasil perhitungan portofolio Anda pada kolom 'Nilai' (sel berwarna kuning lembut) dalam format desimal (4 angka di belakang koma)."
@@ -214,7 +209,7 @@ def buat_template_excel_f3():
         ws2.column_dimensions["B"].width = 20
         ws2.column_dimensions["C"].width = 44
 
-        # 3. Rapikan Sheet Saham_Tunggal
+        # 3. Sheet Saham_Tunggal
         ws3 = wb["Saham_Tunggal"]
         ws3["A1"] = "TEMPLATE PARAMETER SAHAM TUNGGAL (PEMBANDING)"
         ws3["A2"] = "Petunjuk: Isi kode emiten yang sama dengan Sheet 1 beserta nilai Expected Return, Standar Deviasi, dan Beta masing-masing (4 angka di belakang koma)."
@@ -427,7 +422,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
         index=index_fitur_default
     )
 
-    # Sinkronisasi parameter URL (?fitur=1 / 2 / 3) saat fitur dipilih
     map_kode_url = {
         "1️⃣ Otomatis (Yahoo Finance)": "1",
         "2️⃣ Upload File Data Mentah (Excel/CSV)": "2",
@@ -454,7 +448,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             key="uploader_excel_f3"
         )
 
-        # Inisialisasi state awal agar tidak tertimpa saat rerun
         if "f3_last_file" not in st.session_state:
             st.session_state["f3_last_file"] = None
         if "f3_multiselect_saham" not in st.session_state:
@@ -463,7 +456,22 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             if k_init not in st.session_state:
                 st.session_state[k_init] = ""
 
-        # Jika ada file baru yang diunggah, baca dan langsung suntikkan ke st.session_state
+        def parse_float_aman(val):
+            if val is None or (isinstance(val, float) and np.isnan(val)):
+                return None
+            teks = str(val).replace("%", "").strip()
+            if teks == "" or teks.lower() in ["nan", "none", "nat"]:
+                return None
+            # Jika ada koma dan titik, hilangkan pemisah ribuan
+            if "," in teks and "." in teks:
+                teks = teks.replace(",", "")
+            elif "," in teks:
+                teks = teks.replace(",", ".")
+            try:
+                return float(teks)
+            except:
+                return None
+
         if file_excel_f3 is not None:
             file_id_sekarang = f"{file_excel_f3.name}_{file_excel_f3.size}"
             if st.session_state["f3_last_file"] != file_id_sekarang:
@@ -476,7 +484,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
                             hdr_idx = 0
                             for i, r in df_tmp.iterrows():
                                 teks_baris = " ".join([str(x).lower() for x in r.dropna().values])
-                                if any(k in teks_baris for k in ["kode saham", "bobot (%)", "parameter", "emiten", "expected return"]):
+                                if any(k in teks_baris for k in ["kode saham", "bobot", "parameter", "emiten", "expected return"]):
                                     hdr_idx = i
                                     break
                             sheets_f3[sh] = pd.read_excel(xls_f3, sheet_name=sh, skiprows=hdr_idx)
@@ -484,83 +492,89 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
                         sheets_f3["CSV_Data"] = pd.read_csv(file_excel_f3)
 
                     saham_dari_excel = []
+                    bobot_terbaca = {}
 
                     for sh_name, df_sh in sheets_f3.items():
-                        if df_sh.shape[1] >= 2:
-                            col0_name = str(df_sh.columns[0]).lower()
-                            col1_name = str(df_sh.columns[1]).lower()
+                        if df_sh.empty or df_sh.shape[1] < 2:
+                            continue
+                        col0_name = str(df_sh.columns[0]).lower().strip()
+                        col1_name = str(df_sh.columns[1]).lower().strip()
 
-                            # 1. Baca Komposisi Saham & Bobot (%)
-                            if any(k in col0_name for k in ["saham", "emiten", "kode"]) and "bobot" in col1_name:
-                                for _, r in df_sh.iterrows():
-                                    kd = str(r.iloc[0]).strip().upper().replace(".JK", "")
-                                    if kd and kd != "NAN":
-                                        ticker_full = f"{kd}.JK"
-                                        if ticker_full in DAFTAR_SAHAM_JII:
-                                            if ticker_full not in saham_dari_excel:
-                                                saham_dari_excel.append(ticker_full)
-                                            try:
-                                                b_num = float(str(r.iloc[1]).replace("%", "").replace(",", ".").strip())
-                                                st.session_state[f"f3_bobot_{kd}"] = b_num
-                                            except:
-                                                st.session_state[f"f3_bobot_{kd}"] = 0.0
+                        # 1. Baca Komposisi Saham & Bobot (%)
+                        if ("kode saham" in col0_name or "saham" in col0_name or "emiten" in col0_name) and "bobot" in col1_name:
+                            for _, r in df_sh.iterrows():
+                                raw_kd = r.iloc[0]
+                                if pd.isna(raw_kd):
+                                    continue
+                                kd = str(raw_kd).strip().upper().replace(".JK", "")
+                                if not kd or kd in ["NAN", "TOTAL BOBOT (%)", "TOTAL BOBOT", "TOTAL"]:
+                                    continue
+                                ticker_full = f"{kd}.JK"
+                                if ticker_full in DAFTAR_SAHAM_JII:
+                                    if ticker_full not in saham_dari_excel:
+                                        saham_dari_excel.append(ticker_full)
+                                    b_num = parse_float_aman(r.iloc[1])
+                                    bobot_terbaca[kd] = float(b_num) if b_num is not None else 0.0
 
-                            # 2. Baca Data Saham Tunggal (Sheet Saham_Tunggal)
-                            elif "tunggal" in sh_name.lower() or (any(k in col0_name for k in ["saham", "emiten", "kode"]) and df_sh.shape[1] >= 3):
-                                for _, r in df_sh.iterrows():
-                                    kd = str(r.iloc[0]).strip().upper().replace(".JK", "")
-                                    if kd and kd != "NAN":
-                                        ticker_full = f"{kd}.JK"
-                                        if ticker_full in DAFTAR_SAHAM_JII and ticker_full not in saham_dari_excel:
-                                            saham_dari_excel.append(ticker_full)
-                                        try:
-                                            st.session_state[f"f3_t_er_{kd}"] = float(str(r.iloc[1]).replace("%", "").replace(",", ".").strip())
-                                        except:
-                                            st.session_state[f"f3_t_er_{kd}"] = 0.0
-                                        try:
-                                            st.session_state[f"f3_t_sd_{kd}"] = float(str(r.iloc[2]).replace("%", "").replace(",", ".").strip())
-                                        except:
-                                            st.session_state[f"f3_t_sd_{kd}"] = 0.0
-                                        try:
-                                            st.session_state[f"f3_t_b_{kd}"] = float(str(r.iloc[3]).replace(",", ".").strip()) if df_sh.shape[1] >= 4 else 0.0
-                                        except:
-                                            st.session_state[f"f3_t_b_{kd}"] = 0.0
+                        # 2. Baca Data Saham Tunggal (Sheet Saham_Tunggal)
+                        elif "tunggal" in sh_name.lower() or (any(k in col0_name for k in ["saham", "emiten", "kode"]) and df_sh.shape[1] >= 3):
+                            for _, r in df_sh.iterrows():
+                                raw_kd = r.iloc[0]
+                                if pd.isna(raw_kd):
+                                    continue
+                                kd = str(raw_kd).strip().upper().replace(".JK", "")
+                                if not kd or kd in ["NAN", "TOTAL"]:
+                                    continue
+                                ticker_full = f"{kd}.JK"
+                                if ticker_full in DAFTAR_SAHAM_JII and ticker_full not in saham_dari_excel:
+                                    saham_dari_excel.append(ticker_full)
+                                er_t = parse_float_aman(r.iloc[1])
+                                sd_t = parse_float_aman(r.iloc[2])
+                                b_t = parse_float_aman(r.iloc[3]) if df_sh.shape[1] >= 4 else 0.0
+                                st.session_state[f"f3_t_er_{kd}"] = float(er_t) if er_t is not None else 0.0
+                                st.session_state[f"f3_t_sd_{kd}"] = float(sd_t) if sd_t is not None else 0.0
+                                st.session_state[f"f3_t_b_{kd}"] = float(b_t) if b_t is not None else 0.0
 
-                            # 3. Baca Parameter Kinerja Portofolio
-                            else:
-                                for _, r in df_sh.iterrows():
-                                    kunci = str(r.iloc[0]).lower().strip()
-                                    val_raw = r.iloc[1]
-                                    if pd.notna(val_raw):
-                                        val_str = str(val_raw).replace("%", "").replace(",", ".").strip()
-                                        try:
-                                            float(val_str)
-                                            if "expected return portofolio" in kunci or kunci in ["er", "erp"]:
-                                                st.session_state["f3_er"] = val_str
-                                            elif "variance" in kunci or "varians" in kunci:
-                                                st.session_state["f3_var"] = val_str
-                                            elif "standar deviasi" in kunci or "standard deviation" in kunci or kunci in ["sd", "risiko"]:
-                                                st.session_state["f3_sd"] = val_str
-                                            elif "beta" in kunci:
-                                                st.session_state["f3_beta"] = val_str
-                                            elif "bebas risiko" in kunci or kunci == "rf":
-                                                st.session_state["f3_rf"] = val_str
-                                            elif "pasar" in kunci or kunci in ["rm", "erm"]:
-                                                st.session_state["f3_rm"] = val_str
-                                            elif "sharpe" in kunci:
-                                                st.session_state["f3_sharpe"] = val_str
-                                            elif "treynor" in kunci:
-                                                st.session_state["f3_treynor"] = val_str
-                                            elif "alpha" in kunci or "jensen" in kunci:
-                                                st.session_state["f3_alpha"] = val_str
-                                        except:
-                                            pass
+                        # 3. Baca Parameter Kinerja Portofolio
+                        else:
+                            for _, r in df_sh.iterrows():
+                                if pd.isna(r.iloc[0]):
+                                    continue
+                                kunci = str(r.iloc[0]).lower().strip()
+                                num_val = parse_float_aman(r.iloc[1])
+                                if num_val is not None:
+                                    val_str = f"{num_val:.6f}".rstrip("0").rstrip(".") if "." in f"{num_val:.6f}" else str(num_val)
+                                    if "expected return portofolio" in kunci or kunci in ["er", "erp"]:
+                                        st.session_state["f3_er"] = val_str
+                                    elif "variance" in kunci or "varians" in kunci:
+                                        st.session_state["f3_var"] = val_str
+                                    elif "standar deviasi" in kunci or "standard deviation" in kunci or kunci in ["sd", "risiko"]:
+                                        st.session_state["f3_sd"] = val_str
+                                    elif "beta" in kunci:
+                                        st.session_state["f3_beta"] = val_str
+                                    elif "bebas risiko" in kunci or kunci == "rf":
+                                        st.session_state["f3_rf"] = val_str
+                                    elif "pasar" in kunci or kunci in ["rm", "erm"]:
+                                        st.session_state["f3_rm"] = val_str
+                                    elif "sharpe" in kunci:
+                                        st.session_state["f3_sharpe"] = val_str
+                                    elif "treynor" in kunci:
+                                        st.session_state["f3_treynor"] = val_str
+                                    elif "alpha" in kunci or "jensen" in kunci:
+                                        st.session_state["f3_alpha"] = val_str
+
+                    for kd_b, val_b in bobot_terbaca.items():
+                        st.session_state[f"f3_bobot_{kd_b}"] = val_b
 
                     if len(saham_dari_excel) >= 2:
                         st.session_state["f3_multiselect_saham"] = saham_dari_excel
 
                     st.session_state["f3_last_file"] = file_id_sekarang
-                    st.sidebar.success("✅ Seluruh data dari Excel otomatis terisi!")
+                    if bobot_terbaca:
+                        ringkasan_b = ", ".join([f"{k}: {v:.2f}%" for k, v in bobot_terbaca.items()])
+                        st.sidebar.success(f"✅ Bobot & data terbaca: {ringkasan_b}")
+                    else:
+                        st.sidebar.success("✅ Data dari Excel berhasil dibaca!")
                 except Exception as e:
                     st.sidebar.error(f"Gagal membaca Excel: {e}")
         else:
@@ -613,11 +627,8 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
         in_alpha = st.sidebar.text_input("Jensen's Alpha:", placeholder="Contoh: 0.0025", key="f3_alpha")
 
         def parse_angka(teks):
-            try:
-                t = teks.replace(",", ".").strip()
-                return float(t) if t != "" else 0.0
-            except:
-                return 0.0
+            hasil = parse_float_aman(teks)
+            return hasil if hasil is not None else 0.0
 
         val_er = parse_angka(in_er)
         val_var = parse_angka(in_var)
