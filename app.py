@@ -433,7 +433,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     # FITUR 3: INPUT SAHAM, BOBOT & PARAMETER KINERJA (OTOMATIS DARI EXCEL & OPTIMASI)
     # =====================================================================
     if mode_sumber_utama == "3️⃣ Input Saham, Bobot & Parameter Kinerja (Saran DSS)":
-        st.info("🎯 **Fitur 3 Aktif (`?fitur=3`):** Unggah file template Excel yang sudah Anda isi atau isi manual di samping. Anda juga dapat memilih **Optimasi Return/Rasio Optimal** seperti di Fitur 1.")
+        st.info("🎯 **Fitur 3 Aktif:** Unggah file template Excel yang sudah Anda isi atau isi manual di samping. Anda juga dapat memilih **Optimasi Return/Rasio Optimal** seperti di Fitur 1.")
         
         st.sidebar.subheader("📂 Opsional: Ambil Angka dari Excel")
         st.sidebar.download_button(
@@ -593,7 +593,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
 
         saham_bersih_f3 = [s.replace(".JK", "") for s in saham_input_f3]
 
-        # Input Parameter Saham Tunggal ditempatkan sebelum optimasi agar datanya tersedia untuk simulasi optimal
         st.sidebar.subheader("📌 2. Parameter Saham Tunggal (Perbandingan & Optimasi)")
         for saham in saham_bersih_f3:
             if f"f3_t_er_{saham}" not in st.session_state:
@@ -608,7 +607,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
                 st.number_input(f"SD {saham} (Desimal)", step=0.0001, format="%.4f", key=f"f3_t_sd_{saham}")
                 st.number_input(f"Beta {saham}", step=0.0100, format="%.4f", key=f"f3_t_b_{saham}")
 
-        # --- PILIHAN METODE PENENTUAN BOBOT / RETURN OPTIMAL SEPERTI FITUR 1 ---
         st.sidebar.subheader("⚖️ 3. Penentuan Bobot & Optimasi Return")
         mode_bobot_f3 = st.sidebar.radio(
             "Metode Penentuan Bobot:",
@@ -623,7 +621,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             key="f3_mode_bobot"
         )
 
-        # Ambil nilai Rf & Rm sementara untuk simulasi optimasi
         rf_sim = parse_float_aman(st.session_state.get("f3_rf", "")) or 0.0
         rm_sim = parse_float_aman(st.session_state.get("f3_rm", "")) or 0.0
 
@@ -707,7 +704,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
         val_rf = parse_angka(in_rf)
         val_rm = parse_angka(in_rm)
 
-        # Jika mode optimasi aktif, hitung ulang metrik portofolio berdasarkan bobot optimal baru
         if mode_bobot_f3 != "Manual / Dari Template Excel":
             w_f3_norm = np.array(list_bobot_f3) / (total_b_f3 if total_b_f3 != 0 else 1.0)
             val_er = float(np.sum(w_f3_norm * er_arr_f3))
@@ -816,7 +812,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     # FITUR 2: UPLOAD FILE DATA MENTAH (EXCEL/CSV)
     # =====================================================================
     elif mode_sumber_utama == "2️⃣ Upload File Data Mentah (Excel/CSV)":
-        st.info("📂 **Fitur 2 Aktif (`?fitur=2`):** Unggah berkas data harga historis (`.xlsx` / `.csv`) untuk diolah ke dalam 6 Sheet beserta rekomendasi DSS dan perbandingan saham tunggal.")
+        st.info("📂 **Fitur 2 Aktif:** Unggah berkas data harga historis (`.xlsx` / `.csv`) untuk diolah ke dalam 6 Sheet beserta rekomendasi DSS dan perbandingan saham tunggal.")
         uploaded_file = st.sidebar.file_uploader("Unggah file data harga Close (.xlsx / .csv):", type=["xlsx", "csv"], key="uploader_fitur_2")
         if uploaded_file is not None:
             try:
@@ -883,7 +879,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     # FITUR 1: OTOMATIS (YAHOO FINANCE)
     # =====================================================================
     else:
-        st.info("🌐 **Fitur 1 Aktif (`?fitur=1`):** Ambil data harga saham konstituen JII secara otomatis dari Yahoo Finance lengkap dengan analisis 6 Sheet, rekomendasi DSS, dan perbandingan saham tunggal.")
+        st.info("🌐 **Fitur 1 Aktif:** Ambil data harga saham konstituen JII secara otomatis dari Yahoo Finance lengkap dengan analisis 6 Sheet, rekomendasi DSS, dan perbandingan saham tunggal.")
         saham_terpilih = st.sidebar.multiselect(
             "1. Pilih Saham Konstituen JII (Min. 2):",
             options=list(DAFTAR_SAHAM_JII.keys()),
@@ -1104,7 +1100,7 @@ if menu_pilihan == "🏠 Beranda (Home)":
     st.markdown("### Analisis Portofolio Berbasis Konstituen Jakarta Islamic Index (JII)")
     
     st.info(
-        "💡 **Tentang Aplikasi:** Aplikasi web ini dirancang dengan **3 Fitur Utama** (masing-masing memiliki tautan/parameter URL `?fitur=1`, `?fitur=2`, `?fitur=3`) serta **Perbandingan Saham Tunggal**: "
+        "💡 **Tentang Aplikasi:** Aplikasi web ini dirancang dengan **3 Fitur Utama** serta **Perbandingan Saham Tunggal**: "
         "(1) Otomatis Yahoo Finance, (2) Upload File Data Mentah Excel/CSV, dan "
         "(3) Input Saham, Bobot & Parameter Kinerja untuk langsung menghasilkan saran dan perbandingan terhadap saham tunggal."
     )
