@@ -56,7 +56,7 @@ def cari_bobot_optimal(mean_ret, cov_mat, beta_arr, rf, rm, target="sharpe", n_s
     w_acak = np.random.dirichlet(np.ones(n_aset), size=n_simulasi)
     port_ret = np.dot(w_acak, mean_ret)
     port_var = np.sum(np.dot(w_acak, cov_mat) * w_acak, axis=1)
-    port_std = np.sqrt(port_var)
+    port_std = np.sqrt(np.maximum(port_var, 0))
     port_beta_sim = np.dot(w_acak, beta_arr)
     
     if target == "sharpe":
@@ -211,7 +211,7 @@ def buat_template_excel_f3():
 
         # 3. Sheet Saham_Tunggal
         ws3 = wb["Saham_Tunggal"]
-        ws3["A1"] = "TEMPLATE PARAMETER SAHAM TUNGGAL (PEMBANDING)"
+        ws3["A1"] = "TEMPLATE PARAMETER SAHAM TUNGGAL (PEMBANDING & OPTIMASI)"
         ws3["A2"] = "Petunjuk: Isi kode emiten yang sama dengan Sheet 1 beserta nilai Expected Return, Standar Deviasi, dan Beta masing-masing (4 angka di belakang koma)."
         ws3["A1"].font = font_judul
         ws3["A2"].font = font_subjudul
@@ -430,10 +430,10 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
     st.query_params["fitur"] = map_kode_url[mode_sumber_utama]
 
     # =====================================================================
-    # FITUR 3: INPUT SAHAM, BOBOT & PARAMETER KINERJA (OTOMATIS DARI EXCEL)
+    # FITUR 3: INPUT SAHAM, BOBOT & PARAMETER KINERJA (OTOMATIS DARI EXCEL & OPTIMASI)
     # =====================================================================
     if mode_sumber_utama == "3️⃣ Input Saham, Bobot & Parameter Kinerja (Saran DSS)":
-        st.info("🎯 **Fitur 3 Aktif (`?fitur=3`):** Unggah file template Excel yang sudah Anda isi agar seluruh saham, bobot, parameter kinerja, dan data saham tunggal otomatis terisi, atau isi manual di menu samping.")
+        st.info("🎯 **Fitur 3 Aktif (`?fitur=3`):** Unggah file template Excel yang sudah Anda isi atau isi manual di samping. Anda juga dapat memilih **Optimasi Return/Rasio Optimal** seperti di Fitur 1.")
         
         st.sidebar.subheader("📂 Opsional: Ambil Angka dari Excel")
         st.sidebar.download_button(
@@ -462,7 +462,6 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             teks = str(val).replace("%", "").strip()
             if teks == "" or teks.lower() in ["nan", "none", "nat"]:
                 return None
-            # Jika ada koma dan titik, hilangkan pemisah ribuan
             if "," in teks and "." in teks:
                 teks = teks.replace(",", "")
             elif "," in teks:
@@ -592,28 +591,103 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             st.warning("⚠️ Silakan pilih minimal **2 saham** di menu *sidebar* sebelah kiri (atau unggah file Excel Anda) untuk memulai.")
             st.stop()
 
-        st.sidebar.subheader("⚖️ 2. Tentukan Bobot Saham (%)")
-        list_bobot_f3 = []
         saham_bersih_f3 = [s.replace(".JK", "") for s in saham_input_f3]
-        
+
+        # Input Parameter Saham Tunggal ditempatkan sebelum optimasi agar datanya tersedia untuk simulasi optimal
+        st.sidebar.subheader("📌 2. Parameter Saham Tunggal (Perbandingan & Optimasi)")
         for saham in saham_bersih_f3:
-            if f"f3_bobot_{saham}" not in st.session_state:
-                st.session_state[f"f3_bobot_{saham}"] = 0.0
-            b_val = st.sidebar.number_input(
-                f"Bobot {saham} (%)", 
-                min_value=0.0, 
-                max_value=100.0, 
-                step=0.01, 
-                format="%.4f",
-                key=f"f3_bobot_{saham}"
-            )
-            list_bobot_f3.append(b_val)
-        
+            if f"f3_t_er_{saham}" not in st.session_state:
+                st.session_state[f"f3_t_er_{saham}"] = 0.0
+            if f"f3_t_sd_{saham}" not in st.session_state:
+                st.session_state[f"f3_t_sd_{saham}"] = 0.0
+            if f"f3_t_b_{saham}" not in st.session_state:
+                st.session_state[f"f3_t_b_{saham}"] = 0.0
+
+            with st.sidebar.expander(f"Saham Tunggal: {saham}"):
+                st.number_input(f"ER {saham} (Desimal)", step=0.0001, format="%.4f", key=f"f3_t_er_{saham}")
+                st.number_input(f"SD {saham} (Desimal)", step=0.0001, format="%.4f", key=f"f3_t_sd_{saham}")
+                st.number_input(f"Beta {saham}", step=0.0100, format="%.4f", key=f"f3_t_b_{saham}")
+
+        # --- PILIHAN METODE PENENTUAN BOBOT / RETURN OPTIMAL SEPERTI FITUR 1 ---
+        st.sidebar.subheader("⚖️ 3. Penentuan Bobot & Optimasi Return")
+        mode_bobot_f3 = st.sidebar.radio(
+            "Metode Penentuan Bobot:",
+            options=[
+                "Manual / Dari Template Excel",
+                "Bobot Berimbang (Equal Weight)",
+                "Otomatis: Maksimum Return Portofolio",
+                "Otomatis: Maksimum Sharpe Ratio",
+                "Otomatis: Maksimum Treynor Ratio",
+                "Otomatis: Maksimum Jensen's Alpha"
+            ],
+            key="f3_mode_bobot"
+        )
+
+        # Ambil nilai Rf & Rm sementara untuk simulasi optimasi
+        rf_sim = parse_float_aman(st.session_state.get("f3_rf", "")) or 0.0
+        rm_sim = parse_float_aman(st.session_state.get("f3_rm", "")) or 0.0
+
+        er_arr_f3 = np.array([float(st.session_state.get(f"f3_t_er_{s}", 0.0)) for s in saham_bersih_f3])
+        sd_arr_f3 = np.array([float(st.session_state.get(f"f3_t_sd_{s}", 0.0)) for s in saham_bersih_f3])
+        beta_arr_f3 = np.array([float(st.session_state.get(f"f3_t_b_{s}", 0.0)) for s in saham_bersih_f3])
+        cov_mat_f3 = np.diag(sd_arr_f3 ** 2)
+
+        list_bobot_f3 = []
+        jumlah_saham_f3 = len(saham_bersih_f3)
+
+        if mode_bobot_f3 == "Manual / Dari Template Excel":
+            for saham in saham_bersih_f3:
+                if f"f3_bobot_{saham}" not in st.session_state:
+                    st.session_state[f"f3_bobot_{saham}"] = 0.0
+                b_val = st.sidebar.number_input(
+                    f"Bobot {saham} (%)",
+                    min_value=0.0,
+                    max_value=100.0,
+                    step=0.01,
+                    format="%.4f",
+                    key=f"f3_bobot_{saham}"
+                )
+                list_bobot_f3.append(b_val)
+        else:
+            if mode_bobot_f3 == "Bobot Berimbang (Equal Weight)":
+                bobot_opt_f3 = [round(100.0 / jumlah_saham_f3, 4)] * jumlah_saham_f3
+            elif mode_bobot_f3 == "Otomatis: Maksimum Return Portofolio":
+                np.random.seed(42)
+                w_sim = np.random.dirichlet(np.ones(jumlah_saham_f3), size=15000)
+                idx_max_r = np.argmax(np.dot(w_sim, er_arr_f3))
+                bobot_opt_f3 = w_sim[idx_max_r] * 100.0
+                st.sidebar.success("✨ Bobot dioptimasi untuk **Expected Return tertinggi**!")
+            elif mode_bobot_f3 == "Otomatis: Maksimum Sharpe Ratio":
+                bobot_opt_f3 = cari_bobot_optimal(er_arr_f3, cov_mat_f3, beta_arr_f3, rf_sim, rm_sim, target="sharpe")
+                st.sidebar.success("✨ Bobot dioptimasi untuk **Sharpe Ratio tertinggi**!")
+            elif mode_bobot_f3 == "Otomatis: Maksimum Treynor Ratio":
+                bobot_opt_f3 = cari_bobot_optimal(er_arr_f3, cov_mat_f3, beta_arr_f3, rf_sim, rm_sim, target="treynor")
+                st.sidebar.success("✨ Bobot dioptimasi untuk **Treynor Ratio tertinggi**!")
+            else:
+                bobot_opt_f3 = cari_bobot_optimal(er_arr_f3, cov_mat_f3, beta_arr_f3, rf_sim, rm_sim, target="alpha")
+                st.sidebar.success("✨ Bobot dioptimasi untuk **Jensen's Alpha tertinggi**!")
+
+            if np.all(er_arr_f3 == 0) and mode_bobot_f3 != "Bobot Berimbang (Equal Weight)":
+                st.sidebar.warning("⚠️ Isi parameter **Saham Tunggal (ER, SD, Beta)** di Bagian 2 atau unggah Excel agar simulasi optimasi akurat.")
+
+            for idx, saham in enumerate(saham_bersih_f3):
+                b_val = st.sidebar.number_input(
+                    f"Bobot {saham} (%)",
+                    min_value=0.0,
+                    max_value=100.0,
+                    value=round(float(bobot_opt_f3[idx]), 4),
+                    step=0.01,
+                    format="%.4f",
+                    disabled=True,
+                    key=f"f3_auto_bobot_{saham}_{mode_bobot_f3}"
+                )
+                list_bobot_f3.append(b_val)
+
         total_b_f3 = sum(list_bobot_f3)
         if abs(total_b_f3 - 100.0) > 0.01:
             st.sidebar.warning(f"⚠️ Total bobot saat ini: **{total_b_f3:.4f}%**. Disarankan pas 100.00%.")
 
-        st.sidebar.subheader("📥 3. Parameter Kinerja Portofolio")
+        st.sidebar.subheader("📥 4. Parameter Kinerja Portofolio")
         in_er = st.sidebar.text_input("Expected Return Portofolio (Desimal):", placeholder="Contoh: 0.0125", key="f3_er")
         in_var = st.sidebar.text_input("Variance Portofolio:", placeholder="Contoh: 0.0009", key="f3_var")
         in_sd = st.sidebar.text_input("Standar Deviasi / Risiko (SD):", placeholder="Contoh: 0.0301", key="f3_sd")
@@ -630,48 +704,54 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             hasil = parse_float_aman(teks)
             return hasil if hasil is not None else 0.0
 
-        val_er = parse_angka(in_er)
-        val_var = parse_angka(in_var)
-        val_sd = parse_angka(in_sd)
-        val_beta = parse_angka(in_beta)
         val_rf = parse_angka(in_rf)
         val_rm = parse_angka(in_rm)
-        val_sharpe = parse_angka(in_sharpe)
-        val_treynor = parse_angka(in_treynor)
-        val_alpha = parse_angka(in_alpha)
 
-        st.sidebar.subheader("📌 4. Parameter Saham Tunggal (Perbandingan)")
+        # Jika mode optimasi aktif, hitung ulang metrik portofolio berdasarkan bobot optimal baru
+        if mode_bobot_f3 != "Manual / Dari Template Excel":
+            w_f3_norm = np.array(list_bobot_f3) / (total_b_f3 if total_b_f3 != 0 else 1.0)
+            val_er = float(np.sum(w_f3_norm * er_arr_f3))
+            val_var = float(np.dot(w_f3_norm.T, np.dot(cov_mat_f3, w_f3_norm)))
+            val_sd = float(np.sqrt(max(val_var, 0.0)))
+            val_beta = float(np.sum(w_f3_norm * beta_arr_f3))
+            val_sharpe = (val_er - val_rf) / val_sd if val_sd != 0 else 0.0
+            val_treynor = (val_er - val_rf) / val_beta if val_beta != 0 else 0.0
+            val_alpha = val_er - (val_rf + val_beta * (val_rm - val_rf))
+        else:
+            val_er = parse_angka(in_er)
+            val_var = parse_angka(in_var)
+            val_sd = parse_angka(in_sd)
+            val_beta = parse_angka(in_beta)
+            val_sharpe = parse_angka(in_sharpe)
+            val_treynor = parse_angka(in_treynor)
+            val_alpha = parse_angka(in_alpha)
+
         data_tunggal_rows = []
-        for saham in saham_bersih_f3:
-            if f"f3_t_er_{saham}" not in st.session_state:
-                st.session_state[f"f3_t_er_{saham}"] = 0.0
-            if f"f3_t_sd_{saham}" not in st.session_state:
-                st.session_state[f"f3_t_sd_{saham}"] = 0.0
-            if f"f3_t_b_{saham}" not in st.session_state:
-                st.session_state[f"f3_t_b_{saham}"] = 0.0
-
-            with st.sidebar.expander(f"Saham Tunggal: {saham}"):
-                er_s = st.number_input(f"ER {saham} (Desimal)", step=0.0001, format="%.4f", key=f"f3_t_er_{saham}")
-                sd_s = st.number_input(f"SD {saham} (Desimal)", step=0.0001, format="%.4f", key=f"f3_t_sd_{saham}")
-                b_s = st.number_input(f"Beta {saham}", step=0.0100, format="%.4f", key=f"f3_t_b_{saham}")
-                sh_s = (er_s - val_rf) / sd_s if sd_s != 0 else 0.0
-                tr_s = (er_s - val_rf) / b_s if b_s != 0 else 0.0
-                al_s = er_s - (val_rf + b_s * (val_rm - val_rf))
-                data_tunggal_rows.append({
-                    "Emiten": saham,
-                    "Expected Return": er_s,
-                    "Standar Deviasi (Risiko)": sd_s,
-                    "Beta": b_s,
-                    "Sharpe Ratio": sh_s,
-                    "Treynor Ratio": tr_s,
-                    "Jensen's Alpha": al_s
-                })
+        for idx, saham in enumerate(saham_bersih_f3):
+            er_s = er_arr_f3[idx]
+            sd_s = sd_arr_f3[idx]
+            b_s = beta_arr_f3[idx]
+            sh_s = (er_s - val_rf) / sd_s if sd_s != 0 else 0.0
+            tr_s = (er_s - val_rf) / b_s if b_s != 0 else 0.0
+            al_s = er_s - (val_rf + b_s * (val_rm - val_rf))
+            data_tunggal_rows.append({
+                "Emiten": saham,
+                "Expected Return": er_s,
+                "Standar Deviasi (Risiko)": sd_s,
+                "Beta": b_s,
+                "Sharpe Ratio": sh_s,
+                "Treynor Ratio": tr_s,
+                "Jensen's Alpha": al_s
+            })
 
         idx_dom = np.argmax(list_bobot_f3)
         saham_dominan = saham_bersih_f3[idx_dom]
         bobot_dominan = list_bobot_f3[idx_dom]
 
         st.header("📊 Ringkasan Komposisi & Parameter Kinerja Portofolio")
+
+        if mode_bobot_f3 != "Manual / Dari Template Excel":
+            st.info(f"🤖 **Mode Optimasi Aktif:** `{mode_bobot_f3}` — Bobot dan metrik kinerja portofolio di bawah ini telah dihitung otomatis berdasarkan parameter saham tunggal.")
         
         df_komposisi_f3 = pd.DataFrame({
             "Emiten": saham_bersih_f3,
@@ -696,7 +776,7 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
 
         if val_er > val_rf and val_sharpe > 0.1 and val_alpha > 0:
             status_keputusan = "SANGAT DIREKOMENDASIKAN (LAYAK & OPTIMAL)"
-            saran_tindakan = "Berdasarkan komposisi bobot dan parameter kinerja yang dimasukkan, kombinasi portofolio ini terbukti mampu mengalahkan instrumen bebas risiko (Rf) sekaligus mengungguli rata-rata pasar (Alpha positif) dengan efisiensi risiko yang sangat baik."
+            saran_tindakan = "Berdasarkan komposisi bobot dan parameter kinerja yang dimasukkan, kombinasi portofolio ini terbukti mampu mengalahkan instrumen bebas risiko (Rf) sekaligus melampaui ekspektasi model CAPM (Alpha positif) dengan efisiensi risiko yang sangat baik."
         elif val_er > val_rf and val_sharpe > 0:
             status_keputusan = "DIREKOMENDASIKAN (LAYAK DENGAN CATATAN)"
             saran_tindakan = "Portofolio menghasilkan imbal hasil di atas bunga bebas risiko (Rf), namun efisiensi risikonya masih moderat. Pertimbangkan penyesuaian bobot aset untuk hasil lebih maksimal."
@@ -712,9 +792,9 @@ if menu_pilihan == "📊 Analisis Lengkap (6 Sheet)":
             profil_beta = f"Netral / Sejalan Pasar (Beta = {val_beta:.4f} ≈ 1): Pergerakan portofolio sejalan dengan kondisi pasar."
 
         if val_alpha > 0:
-            status_alpha = f"Outperform (+{val_alpha:.4f}): Portofolio berhasil mencetak kelebihan keuntungan di atas ekspektasi model pasar CAPM."
+            status_alpha = f"Melampaui Ekspektasi CAPM (Alpha = +{val_alpha:.4f}): Imbal hasil portofolio lebih tinggi dari tingkat keuntungan yang diharapkan berdasarkan risiko sistematisnya (Beta)."
         else:
-            status_alpha = f"Underperform ({val_alpha:.4f}): Kinerja portofolio masih berada di bawah ekspektasi return pasar."
+            status_alpha = f"Di Bawah Ekspektasi CAPM (Alpha = {val_alpha:.4f}): Imbal hasil portofolio lebih rendah dari tingkat keuntungan yang diharapkan berdasarkan risiko sistematisnya (Beta)."
 
         st.success(f"**Keputusan Sistem:** **{status_keputusan}**\n\n{saran_tindakan}")
 
@@ -1164,7 +1244,7 @@ else:
             "**Kesimpulan Keseluruhan Portofolio:**\n"
             "* Portofolio Anda menghasilkan Expected Return sebesar **" + f"{port_return_periode:.2%}" + "** (desimal: **" + f"{port_return_periode:.4f}" + "**) dengan Variance Portofolio **" + f"{port_var_periode:.6f}" + "** dan Risiko (Standar Deviasi) sebesar **" + f"{port_std_periode:.2%}" + f"** berdasarkan {jumlah_baris_data} data historis.\n"
             "* Nilai Sharpe & Treynor Ratio mencerminkan efisiensi keuntungan portofolio terhadap risiko.\n"
-            "* Nilai Jensen's Alpha positif menunjukkan portofolio berhasil mengungguli pasar (outperform)."
+            "* Nilai Jensen's Alpha positif menunjukkan portofolio berhasil mengungguli ekspektasi model CAPM."
         )
         st.markdown(panduan_s6)
 
@@ -1178,7 +1258,7 @@ else:
 
     if port_return_periode > risk_free_rate and sharpe_ratio > 0.1 and jensen_alpha > 0:
         status_keputusan = "SANGAT DIREKOMENDASIKAN (LAYAK & OPTIMAL)"
-        saran_tindakan = "Kombinasi bobot portofolio ini mampu mengalahkan instrumen bebas risiko (Rf) sekaligus mengungguli rata-rata pasar (Alpha positif) dengan efisiensi risiko yang sangat baik."
+        saran_tindakan = "Kombinasi bobot portofolio ini mampu mengalahkan instrumen bebas risiko (Rf) sekaligus melampaui ekspektasi model CAPM (Alpha positif) dengan efisiensi risiko yang sangat baik."
     elif port_return_periode > risk_free_rate and sharpe_ratio > 0:
         status_keputusan = "DIREKOMENDASIKAN (LAYAK DENGAN CATATAN)"
         saran_tindakan = "Portofolio menghasilkan imbal hasil di atas bunga bebas risiko (Rf), namun efisiensi risikonya masih moderat. Pertimbangkan fitur optimasi bobot otomatis untuk hasil lebih maksimal."
@@ -1194,9 +1274,9 @@ else:
         profil_beta = f"Netral / Sejalan Pasar (Beta = {port_beta:.4f} ≈ 1): Pergerakan portofolio sejalan dengan kondisi pasar."
 
     if jensen_alpha > 0:
-        status_alpha = f"Outperform (+{jensen_alpha:.6f}): Portofolio berhasil mencetak kelebihan keuntungan di atas ekspektasi model pasar CAPM."
+        status_alpha = f"Melampaui Ekspektasi CAPM (Alpha = +{jensen_alpha:.6f}): Imbal hasil portofolio lebih tinggi dari tingkat keuntungan yang diharapkan berdasarkan risiko sistematisnya (Beta)."
     else:
-        status_alpha = f"Underperform ({jensen_alpha:.6f}): Kinerja portofolio masih berada di bawah ekspektasi return pasar berdasarkan tingkat risikonya."
+        status_alpha = f"Di Bawah Ekspektasi CAPM (Alpha = {jensen_alpha:.6f}): Imbal hasil portofolio lebih rendah dari tingkat keuntungan yang diharapkan berdasarkan risiko sistematisnya (Beta)."
 
     st.success(f"**Keputusan Sistem:** **{status_keputusan}**\n\n{saran_tindakan}")
 
